@@ -1,0 +1,491 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>말로 공부</title>
+<meta name="theme-color" content="#F2F4F6" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101214" media="(prefers-color-scheme: dark)">
+<meta name="sv-build" content="30">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="말로 공부">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap">
+<style>
+/* 카톡 문답판 — 깔끔한 앱 방식(11/28 행정사님 「인터페이스 깔끔한 앱 보고 적용」)
+   · 토스: 회색 바탕 위 흰 판, 굵은 제목 하나, 테두리 대신 여백, 아래 큰 단추 하나
+   · 듀오링고: 위에 굵은 진행 막대, 답을 고르면 아래에 색 띠(정답 초록·힌트 노랑·다시 빨강) + 「계속」
+   · 카톡: 의뢰인과 주고받는 말풍선
+   칠판(유튜브 픽토와 같은 칠판빛·크림 카드·점토 아이콘)은 둥근 판 하나로 둔다. 움직임은 transform·opacity만. */
+:root {
+  --bg: #F2F4F6; --surface: #FFFFFF; --text: #191F28; --text-2: #4E5968; --text-3: #8B95A1; --line: #E5E8EB; --fill: #F2F4F6; --fill-2: #E8EBEE;
+  --board: #22302B; --board-dot: #2C3C36; --cream: #F7F3E8; --cream-ink: #22272A;
+  --room: #BACEE0; --bubble: #FFFFFF; --bubble-ink: #191F28; --me: #FEE500; --me-ink: #191919;
+  --green: #1FA463; --green-bg: #E6F6EE; --amber: #C77800; --amber-bg: #FFF4DB; --red: #E5484D; --red-bg: #FDECEC;
+  --primary: #FFD43B; --primary-ink: #2B2200;
+  --font: 'Noto Sans KR', 'Apple SD Gothic Neo', 'Malgun Gothic', system-ui, sans-serif;
+  --fs: 15.5px;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #101214; --surface: #1B1E22; --text: #F2F4F6; --text-2: #B0B8C1; --text-3: #6B7684; --line: #2A2E33; --fill: #24282D; --fill-2: #2C3137;
+  --room: #1E2933; --bubble: #2B3640; --bubble-ink: #EEF1F4; --green-bg: #12301F; --amber-bg: #33280F; --red-bg: #3A1618; color-scheme: dark;
+} }
+:root[data-theme="dark"] { --bg: #101214; --surface: #1B1E22; --text: #F2F4F6; --text-2: #B0B8C1; --text-3: #6B7684; --line: #2A2E33; --fill: #24282D; --fill-2: #2C3137;
+  --room: #1E2933; --bubble: #2B3640; --bubble-ink: #EEF1F4; --green-bg: #12301F; --amber-bg: #33280F; --red-bg: #3A1618; color-scheme: dark; }
+body.big { --fs: 18px; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); }
+body { font-family: var(--font); color: var(--text); -webkit-tap-highlight-color: transparent; overflow: hidden; -webkit-font-smoothing: antialiased; }
+button { font: inherit; color: inherit; cursor: pointer; }
+.app { position: fixed; inset: 0; display: flex; flex-direction: column; padding-top: env(safe-area-inset-top); }
+
+/* ── 위: 닫기 · 진행 막대 · 소리 */
+.head { flex: none; display: flex; align-items: center; gap: 12px; height: 52px; padding: 0 12px; }
+.icon-btn { flex: none; width: 40px; height: 40px; border: 0; border-radius: 12px; background: transparent; display: grid; place-items: center; color: var(--text-2); }
+.icon-btn:active { background: var(--fill); }
+.icon-btn svg { width: 24px; height: 24px; }
+.prog { flex: 1; height: 12px; border-radius: 999px; background: var(--fill-2); overflow: hidden; }
+.prog i { display: block; height: 100%; width: 100%; border-radius: 999px; background: var(--green); transform-origin: left; transform: scaleX(0); transition: transform .5s cubic-bezier(.2, .8, .2, 1); }
+.sub { flex: none; padding: 2px 20px 10px; }
+.sub small { display: block; font-size: 13px; color: var(--text-3); font-weight: 500; }
+.sub h1 { margin: 2px 0 0; font-size: 19px; font-weight: 800; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ── 칠판 판 */
+.board { flex: none; margin: 0 16px; border-radius: 22px; padding: 12px; display: flex; gap: 12px; height: 180px; overflow: hidden;
+  background: radial-gradient(var(--board-dot) 1.1px, transparent 1.2px) 0 0 / 16px 16px, var(--board); }
+.face { flex: none; width: 100px; border-radius: 16px; overflow: hidden; position: relative; background: #34453E; }
+.face .frame { position: absolute; width: 166px; height: 250px; left: -33px; top: -33px; }
+.face .frame img { position: absolute; display: block; pointer-events: none; user-select: none; }
+.face .frame .base { inset: 0; width: 100%; height: 100%; }
+.face .frame .part { opacity: 0; } .face .frame .part.on { opacity: 1; }
+.face .who { position: absolute; left: 0; right: 0; bottom: 0; padding: 16px 6px 7px; text-align: center; font-size: 11.5px; font-weight: 700; color: #fff;
+  background: linear-gradient(rgba(0,0,0,0), rgba(0,0,0,.5)); }
+.face .talk { position: absolute; top: 8px; left: 8px; display: flex; gap: 2px; align-items: flex-end; height: 12px; opacity: 0; transition: opacity .2s; }
+.face .talk i { width: 3px; border-radius: 2px; background: #7FE0A8; animation: eq .9s infinite ease-in-out; }
+.face .talk i:nth-child(1) { height: 6px; } .face .talk i:nth-child(2) { height: 12px; animation-delay: .15s; } .face .talk i:nth-child(3) { height: 8px; animation-delay: .3s; }
+body.talking .face .talk { opacity: 1; }
+@keyframes eq { 0%, 100% { transform: scaleY(.5); } 50% { transform: scaleY(1); } }
+.cards { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 7px; justify-content: center; overflow: hidden; }
+.bcard { display: flex; align-items: center; gap: 10px; background: var(--cream); color: var(--cream-ink); border-radius: 14px; padding: 7px 12px 7px 7px;
+  animation: pop .4s cubic-bezier(.2, .9, .3, 1.2) both; }
+.bcard .ic { flex: none; width: 42px; height: 42px; background-repeat: no-repeat; }
+.bcard .tx { min-width: 0; display: grid; gap: 1px; }
+.bcard b { font-size: 14px; font-weight: 800; line-height: 1.3; }
+.bcard span { font-size: 12.5px; color: #555B57; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.bcard.dim { opacity: .6; padding: 5px 10px 5px 6px; }
+.bcard.dim span { display: none; } .bcard.dim .ic { width: 30px; height: 30px; } .bcard.dim b { font-size: 13px; }
+.bcard.big { flex-direction: column; text-align: center; gap: 6px; padding: 12px 14px; height: 100%; justify-content: center; position: relative; }
+.bcard.big .ic { width: 64px; height: 64px; }
+.bcard.big b { font-size: 16.5px; } .bcard.big span { font-size: 13px; -webkit-line-clamp: 3; }
+.stamp { position: absolute; top: 9px; right: 10px; font-size: 11.5px; font-weight: 800; padding: 3px 8px; border-radius: 999px; animation: pop .3s .1s ease-out both; }
+.stamp.ok { background: var(--green); color: #fff; } .stamp.re { background: #F5A623; color: #fff; } .stamp.no { background: var(--red); color: #fff; }
+.empty-board { flex: 1; display: grid; place-items: center; color: rgba(247, 243, 232, .6); font-size: 14px; text-align: center; line-height: 1.6; }
+@keyframes pop { from { opacity: 0; transform: translateY(8px) scale(.94); } to { opacity: 1; transform: none; } }
+
+/* ── 카톡방 */
+.room { flex: 1; min-height: 0; position: relative; background: var(--room); border-radius: 24px 24px 0 0; margin-top: 14px; overflow: hidden; }
+.chat { position: absolute; top: 0; left: 0; right: 0; bottom: calc(64px + env(safe-area-inset-bottom)); overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; padding: 14px 14px 20px; }
+.msg { display: flex; gap: 8px; margin: 8px 0; align-items: flex-start; animation: rise .22s ease-out both; }
+.msg .av { flex: none; width: 38px; height: 38px; border-radius: 15px; background: #DDE5EC center / cover no-repeat; display: grid; place-items: center; font-size: 19px; }
+.msg .av.t { background-color: #E9E2D3; }
+.msg .col { min-width: 0; max-width: 80%; display: grid; gap: 4px; }
+.msg .nm { font-size: 12px; color: rgba(25, 31, 40, .62); font-weight: 500; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .msg .nm { color: rgba(238, 241, 244, .7); } }
+:root[data-theme="dark"] .msg .nm { color: rgba(238, 241, 244, .7); }
+.bub { background: var(--bubble); color: var(--bubble-ink); padding: 10px 13px; border-radius: 4px 18px 18px 18px; font-size: var(--fs); line-height: 1.55; overflow-wrap: anywhere; }
+.msg.me { justify-content: flex-end; } .msg.me .col { justify-items: end; }
+.msg.me .bub { background: var(--me); color: var(--me-ink); border-radius: 18px 4px 18px 18px; }
+.msg.me.wrong .bub { opacity: .55; }
+.mark { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 999px; animation: pop .25s ease-out both; }
+.mark.ok { background: var(--green); color: #fff; } .mark.no { background: var(--red); color: #fff; } .mark.auto { background: #F5A623; color: #fff; }
+.typing .bub { display: flex; gap: 4px; padding: 14px 15px; }
+.typing .bub i { width: 6px; height: 6px; border-radius: 50%; background: #9AA3AD; animation: dot 1s infinite ease-in-out; }
+.typing .bub i:nth-child(2) { animation-delay: .15s; } .typing .bub i:nth-child(3) { animation-delay: .3s; }
+.divider { text-align: center; margin: 18px 0 10px; animation: rise .22s ease-out both; }
+.divider span { display: inline-block; font-size: 12px; font-weight: 500; padding: 5px 12px; border-radius: 999px; background: rgba(0, 0, 0, .16); color: #fff; }
+.skip { position: absolute; left: 50%; bottom: calc(76px + env(safe-area-inset-bottom)); transform: translateX(-50%); font-size: 12px; font-weight: 500; color: #fff; background: rgba(0,0,0,.28);
+  padding: 5px 12px; border-radius: 999px; pointer-events: none; opacity: 0; transition: opacity .3s; }
+body.playing:not(.sheet-up) .skip { opacity: 1; }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes dot { 0%, 80%, 100% { transform: translateY(0); opacity: .5; } 40% { transform: translateY(-4px); opacity: 1; } }
+
+/* ── 답장 입력칸(카톡 아래 칸) */
+.composer { position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: 8px; align-items: flex-end; background: var(--surface);
+  padding: 10px 12px max(10px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+.composer textarea { flex: 1; min-width: 0; resize: none; border: 0; outline: none; border-radius: 20px; background: var(--fill); color: var(--text);
+  font: inherit; font-size: 16px; line-height: 1.45; padding: 10px 14px; max-height: 120px; }
+.composer textarea:disabled { opacity: .7; }
+.composer button { flex: none; width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--primary); color: var(--primary-ink); display: grid; place-items: center;
+  transition: transform .12s, opacity .2s; }
+.composer button svg { width: 20px; height: 20px; }
+.composer button:disabled { opacity: .35; }
+.composer button:active { transform: scale(.94); }
+body.await .composer textarea { box-shadow: 0 0 0 2px var(--primary) inset; }
+.mark.half { background: #F5A623; color: #fff; }
+.cta2 { width: 100%; height: 48px; margin-top: 8px; border: 0; border-radius: 14px; background: transparent; color: var(--text-2); font-size: 15px; font-weight: 700; }
+
+/* ── 아래 판: 결과 띠 */
+.panel { position: absolute; left: 0; right: 0; bottom: 0; background: var(--surface); border-radius: 24px 24px 0 0;
+  padding: 8px 16px max(16px, env(safe-area-inset-bottom)); box-shadow: 0 -10px 30px rgba(0,0,0,.10);
+  transform: translateY(105%); transition: transform .34s cubic-bezier(.2, .8, .2, 1); max-height: 76%; overflow-y: auto; overscroll-behavior: contain; }
+.panel.show { transform: none; }
+.panel .grab { width: 36px; height: 4px; border-radius: 4px; background: var(--fill-2); margin: 2px auto 12px; }
+.panel h4 { margin: 0 2px 12px; font-size: 17px; font-weight: 800; }
+.choices { display: grid; gap: 8px; }
+.choice { display: flex; gap: 12px; align-items: flex-start; text-align: left; border: 0; background: var(--fill); color: var(--text); border-radius: 16px; padding: 14px;
+  font-size: var(--fs); line-height: 1.5; transition: transform .12s, background .15s; }
+.choice .k { flex: none; width: 26px; height: 26px; border-radius: 9px; background: var(--surface); color: var(--text-2); font-size: 13px; font-weight: 800; display: grid; place-items: center; margin-top: 1px; }
+.choice:active { transform: scale(.98); }
+.choice.go { background: #FFF6BF; color: #191919; } .choice.go .k { background: var(--primary); color: var(--primary-ink); }
+.panel.fb { padding-top: 18px; }
+.fb-head { display: flex; align-items: center; gap: 10px; font-size: 19px; font-weight: 800; margin-bottom: 12px; }
+.fb-head .ico { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 18px; flex: none; }
+.panel.ok { background: var(--green-bg); } .panel.ok .fb-head { color: var(--green); } .panel.ok .ico { background: var(--green); }
+.panel.re { background: var(--amber-bg); } .panel.re .fb-head { color: var(--amber); } .panel.re .ico { background: #F5A623; }
+.panel.no { background: var(--red-bg); } .panel.no .fb-head { color: var(--red); } .panel.no .ico { background: var(--red); }
+.fb-body { font-size: var(--fs); line-height: 1.6; color: var(--text); margin: 0 0 16px; white-space: pre-line; }
+.fb-body mark { border-radius: 4px; padding: 0 2px; color: inherit; }
+.fb-body mark.hit { background: rgba(31, 164, 99, .2); box-shadow: inset 0 -2px 0 rgba(31, 164, 99, .7); }
+.fb-body mark.miss { background: rgba(229, 72, 77, .18); box-shadow: inset 0 -2px 0 rgba(229, 72, 77, .75); }
+.fb-body small { color: var(--text-3); font-weight: 500; }
+.bub mark { background: rgba(31, 164, 99, .22); color: inherit; border-radius: 4px; padding: 0 2px; box-shadow: inset 0 -2px 0 rgba(31, 164, 99, .7); }
+.resume { display: flex; justify-content: space-between; margin-top: -6px; }
+.resume[hidden] { display: none; }
+.cta { width: 100%; height: 56px; border: 0; border-radius: 16px; font-size: 17px; font-weight: 800; color: #fff; transition: transform .12s; }
+.cta:active { transform: scale(.98); }
+.panel.ok .cta { background: var(--green); } .panel.re .cta { background: #F5A623; } .panel.no .cta { background: var(--red); }
+
+/* ── 시작 화면 */
+.lobby { position: fixed; inset: 0; z-index: 8; overflow-y: auto; -webkit-overflow-scrolling: touch; background: var(--bg);
+  padding: max(10px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom)); }
+body.on .lobby { display: none; }
+.lobby .in { max-width: 480px; margin: 0 auto; min-height: 100%; display: flex; flex-direction: column; gap: 16px; }
+.lobby .bar { display: flex; justify-content: flex-end; gap: 4px; }
+.txt-btn { border: 0; background: transparent; color: var(--text-2); font-size: 15px; font-weight: 600; height: 40px; padding: 0 10px; border-radius: 10px; }
+.txt-btn:active { background: var(--fill); }
+.lobby .hello { display: grid; gap: 6px; margin-top: 6px; }
+.lobby .hello small { color: var(--text-3); font-size: 14px; font-weight: 500; }
+.lobby h2 { margin: 0; font-size: 26px; font-weight: 800; line-height: 1.35; }
+.card { background: var(--surface); border-radius: 22px; padding: 18px; }
+.teacher { display: flex; gap: 14px; align-items: center; }
+.teacher .face { width: 76px; height: 92px; border-radius: 18px; }
+.teacher .face .frame { width: 130px; height: 195px; left: -27px; top: -26px; }
+.teacher b { font-size: 16px; font-weight: 800; display: block; margin-bottom: 4px; }
+.teacher p { margin: 0; color: var(--text-2); font-size: 14px; line-height: 1.6; }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.stats div { background: var(--surface); border-radius: 18px; padding: 14px 12px; display: grid; gap: 2px; }
+.stats small { font-size: 12.5px; color: var(--text-3); font-weight: 500; }
+.stats b { font-size: 20px; font-weight: 800; }
+.lobby .err { margin: 0; padding: 12px 14px; border-radius: 14px; background: var(--red-bg); color: var(--red); font-size: 14.5px; line-height: 1.55; font-weight: 500; }
+.pin { display: grid; gap: 10px; }
+.pin[hidden] { display: none; }
+.pin label { font-size: 15px; font-weight: 700; }
+.pinrow { display: flex; gap: 8px; min-width: 0; }
+.pinrow input { flex: 1 1 0; width: 0; min-width: 0; height: 56px; border-radius: 14px; border: 0; background: var(--fill); color: var(--text);
+  font: 700 22px/1 var(--font); text-align: center; padding: 0 8px; outline: none; }
+.pinrow input:focus { box-shadow: 0 0 0 2px var(--primary) inset; }
+.pinrow input::placeholder { color: var(--text-3); font-size: 16px; font-weight: 500; }
+.pinrow button { height: 56px; padding: 0 20px; border-radius: 14px; border: 0; background: var(--primary); color: var(--primary-ink); font-weight: 800; font-size: 16px; }
+.spacer { flex: 1; }
+.call { height: 58px; border: 0; border-radius: 18px; background: var(--primary); color: var(--primary-ink); font-size: 18px; font-weight: 800; transition: transform .12s; }
+.call:active { transform: scale(.98); } .call:disabled { opacity: .7; }
+.ghost { height: 52px; border-radius: 16px; border: 0; background: var(--surface); color: var(--text); font-size: 15.5px; font-weight: 700; }
+@media (max-height: 700px) {
+  .board { height: 150px; } .bcard.dim .ic { width: 26px; height: 26px; } .face { width: 84px; } .face .frame { width: 140px; height: 210px; left: -28px; top: -27px; }
+  .bcard .ic { width: 34px; height: 34px; } .bcard span { -webkit-line-clamp: 1; } .bcard.big .ic { width: 48px; height: 48px; }
+  .sub { padding-bottom: 8px; } .sub h1 { font-size: 17px; } .room { margin-top: 10px; }
+}
+@media (prefers-reduced-motion: reduce) { .msg, .bcard, .divider, .mark, .stamp { animation: none !important; } }
+
+/* ── 시트(설정·결과·위키·기록) */
+dialog { border: 0; border-radius: 24px; padding: 0; width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 40px); background: var(--surface); color: var(--text); }
+dialog::backdrop { background: rgba(0, 0, 0, .45); }
+.sheet { padding: 22px 18px 18px; display: grid; gap: 14px; }
+.sheet h3 { font-size: 20px; margin: 0; font-weight: 800; }
+.sheet .grp { display: grid; gap: 10px; padding: 14px; border-radius: 16px; background: var(--fill); }
+.sheet .grp h4 { margin: 0; font-size: 13px; color: var(--text-3); font-weight: 700; }
+.sheet label { display: grid; gap: 6px; font-size: 14px; color: var(--text-2); }
+.sheet input, .sheet select { height: 48px; border: 0; border-radius: 12px; padding: 0 12px; font: inherit; font-size: 15px; background: var(--surface); color: var(--text); width: 100%; }
+.sheet .note { font-size: 13px; color: var(--text-3); line-height: 1.6; margin: 0; }
+.sheet .row { display: flex; gap: 8px; }
+.btn { flex: 1; height: 54px; border-radius: 16px; border: 0; font-weight: 800; font-size: 16px; background: var(--primary); color: var(--primary-ink); }
+.btn.sub { background: var(--fill); color: var(--text); flex: 0 0 auto; padding: 0 20px; font-weight: 700; }
+.toggle { display: flex !important; align-items: center; justify-content: space-between; gap: 10px; color: var(--text) !important; font-size: 15px !important; font-weight: 500; min-height: 36px; }
+.toggle input { width: 22px !important; height: 22px !important; flex: none; accent-color: var(--green); }
+.results { display: grid; gap: 8px; max-height: 42vh; overflow-y: auto; }
+.res { background: var(--fill); border-radius: 14px; padding: 12px 14px; font-size: 14px; line-height: 1.55; }
+.res b { font-weight: 700; } .res small { color: var(--text-3); }
+.tag { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 9px; border-radius: 999px; margin-right: 6px; background: var(--surface); }
+.tag.ok { background: var(--green); color: #fff; } .tag.re { background: #F5A623; color: #fff; } .tag.no { background: var(--red); color: #fff; }
+.sheet .list { display: grid; gap: 8px; max-height: 58vh; overflow-y: auto; }
+.row-btn { display: flex; justify-content: space-between; align-items: center; gap: 10px; text-align: left; padding: 15px 14px; border-radius: 14px; border: 0;
+  background: var(--fill); color: var(--text); font-size: 15.5px; }
+.row-btn .t { font-weight: 700; } .row-btn .s { font-size: 13px; color: var(--text-3); white-space: nowrap; }
+.sheet .pick { display: flex; color: var(--text); gap: 10px; align-items: flex-start; padding: 12px; border-radius: 14px; background: var(--fill); cursor: pointer; }
+.sheet .pick input { width: 20px; padding: 0; height: 20px; margin-top: 2px; flex: none; accent-color: var(--green); }
+.pick span { display: grid; gap: 3px; min-width: 0; } .pick b { font-size: 15px; } .pick small { font-size: 12.5px; color: var(--text-3); line-height: 1.5; }
+.tabs { display: flex; gap: 4px; padding: 4px; border-radius: 14px; background: var(--fill); }
+.tabs button { flex: 1; height: 38px; border-radius: 11px; border: 0; background: transparent; color: var(--text-2); font-weight: 700; }
+.tabs button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.cal .wd { text-align: center; font-size: 12px; color: var(--text-3); font-weight: 600; }
+.cal .day { aspect-ratio: 1; border-radius: 10px; background: var(--fill); display: grid; place-items: center; font-size: 11px; color: var(--text-3); position: relative; }
+.cal .day i { font-style: normal; position: absolute; top: 4px; left: 6px; }
+.cal .day b { font-size: 14px; color: var(--text); }
+.cal .day.on { background: var(--green-bg); } .cal .day.on b { color: var(--green); }
+.cal .day.sun { opacity: .55; }
+textarea.copy { width: 100%; min-height: 100px; border: 0; border-radius: 12px; padding: 10px; font: 13px/1.5 ui-monospace, Consolas, monospace; background: var(--fill); color: var(--text); }
+
+/* ══ 강의 화면 ↔ 카톡 화면 나누기(11/28 행정사님 「설명하는 부분이랑 의뢰인 묻는 부분 경계를 명확히」) ══
+   강의: 칠판 위에 강사 크게 + 그림 카드 + 아래 자막 — 카톡은 안 보인다.
+   상담: 카톡 알림이 내려오고 휴대폰 카톡 화면이 아래에서 올라와 덮는다. 카톡방엔 의뢰인과 나만, 선생님은 위쪽 쪽지. */
+.stagewrap { flex: 1; min-height: 0; position: relative; overflow: hidden; }
+.lecture { position: absolute; inset: 0; display: flex; flex-direction: column; color: var(--cream);
+  background: radial-gradient(var(--board-dot) 1.1px, transparent 1.2px) 0 0 / 16px 16px, var(--board); border-radius: 24px 24px 0 0; }
+.lecture .sub { padding: 18px 20px 6px; }
+.lecture .sub small { color: rgba(247, 243, 232, .6); }
+.lecture .sub h1 { color: var(--cream); white-space: normal; }
+.lec-main { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 8px 16px 0; }
+.face.big { width: 150px; height: 178px; border-radius: 22px; flex: none; box-shadow: 0 10px 24px rgba(0,0,0,.25); }
+.face.big .frame { width: 250px; height: 375px; left: -50px; top: -46px; }
+.lecture .cards { width: 100%; max-width: 460px; flex: 1; min-height: 0; justify-content: flex-start; }
+.lecture .bcard { padding: 9px 14px 9px 9px; }
+.lecture .bcard .ic { width: 48px; height: 48px; }
+.lecture .bcard b { font-size: 15.5px; } .lecture .bcard span { font-size: 13.5px; }
+.lecture .bcard.dim .ic { width: 34px; height: 34px; }
+.caption { flex: none; margin: 0 12px max(12px, env(safe-area-inset-bottom)); background: var(--cream); color: var(--cream-ink); border-radius: 20px; padding: 14px 16px 10px;
+  min-height: 108px; display: flex; flex-direction: column; justify-content: space-between; }
+.caption p { margin: 0; font-size: 17px; line-height: 1.6; font-weight: 500; max-height: 8.2em; overflow-y: auto; }
+.caption p.swap { animation: rise .25s ease-out both; }
+.caption .tap { align-self: flex-end; font-size: 11.5px; color: #8A8F8A; opacity: 0; transition: opacity .3s; }
+body.playing .caption .tap { opacity: 1; }
+/* 카톡 화면 */
+.room { position: absolute; inset: 0; margin: 0; border-radius: 0; display: flex; flex-direction: column; background: var(--room);
+  transform: translateY(103%); transition: transform .42s cubic-bezier(.2, .8, .2, 1); box-shadow: 0 -12px 30px rgba(0,0,0,.18); }
+body.mode-chat .room { transform: none; }
+.khead { flex: none; height: 54px; display: flex; align-items: center; gap: 10px; padding: 0 14px; background: var(--room); border-bottom: 1px solid rgba(0,0,0,.06); }
+.kback, .kmenu { font-size: 26px; line-height: 1; color: rgba(25, 31, 40, .75); width: 22px; }
+.kmenu { font-size: 20px; text-align: right; }
+.kwho { flex: 1; min-width: 0; display: grid; }
+.kwho b { font-size: 16.5px; font-weight: 800; color: #191F28; }
+.kwho small { font-size: 12px; color: rgba(25, 31, 40, .55); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .kwho b, :root:not([data-theme="light"]) .kback, :root:not([data-theme="light"]) .kmenu { color: #EEF1F4; }
+  :root:not([data-theme="light"]) .kwho small { color: rgba(238,241,244,.6); } }
+:root[data-theme="dark"] .kwho b, :root[data-theme="dark"] .kback, :root[data-theme="dark"] .kmenu { color: #EEF1F4; }
+.room .chat { position: static; flex: 1; min-height: 0; inset: auto; bottom: auto; }
+.room .composer { position: static; flex: none; }
+.coach { flex: none; display: none; gap: 10px; align-items: flex-start; margin: 10px 12px 0; padding: 10px 12px; border-radius: 16px; background: var(--cream); color: var(--cream-ink);
+  box-shadow: 0 6px 18px rgba(0,0,0,.12); border-left: 4px solid var(--green); }
+.coach.show { display: flex; animation: drop .3s cubic-bezier(.2, .8, .2, 1) both; }
+.coach .ctx { min-width: 0; display: grid; gap: 2px; }
+.coach b { font-size: 12.5px; color: #3E6B55; }
+.coach p { margin: 0; font-size: 15px; line-height: 1.55; max-height: 7.8em; overflow-y: auto; white-space: pre-line; }
+.face.sm { width: 40px; height: 40px; border-radius: 50%; flex: none; }
+.face.sm .frame { width: 82px; height: 123px; left: -21px; top: -28px; }
+.face.sm .who, .face.sm .talk { display: none; }
+/* 카톡 알림 */
+.toast { position: absolute; left: 10px; right: 10px; top: 8px; z-index: 6; display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-radius: 18px;
+  background: rgba(255, 255, 255, .97); color: #191F28; box-shadow: 0 10px 30px rgba(0,0,0,.22); transform: translateY(-130%); opacity: 0;
+  transition: transform .38s cubic-bezier(.2, .8, .2, 1), opacity .3s; pointer-events: none; }
+.toast.show { transform: none; opacity: 1; }
+.toast .kicon { flex: none; width: 38px; height: 38px; border-radius: 11px; background: #FEE500; display: grid; place-items: center; font-size: 20px; }
+.toast div { min-width: 0; display: grid; gap: 1px; }
+.toast small { font-size: 11.5px; color: #8B95A1; } .toast b { font-size: 15px; }
+.toast p { margin: 0; font-size: 14px; color: #4E5968; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fb-card { display: flex; gap: 10px; align-items: center; margin: -4px 0 12px; padding: 8px 10px; border-radius: 14px; background: rgba(255,255,255,.6); }
+.fb-card .ic { width: 40px; height: 40px; flex: none; }
+.fb-card b { font-size: 14.5px; display: block; } .fb-card span { font-size: 13px; color: var(--text-2); }
+@keyframes drop { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: none; } }
+@media (max-height: 700px) {
+  .face.big { width: 112px; height: 132px; } .face.big .frame { width: 186px; height: 279px; left: -37px; top: -34px; }
+  .lecture .sub { padding-top: 12px; } .lec-main { gap: 10px; } .caption { min-height: 92px; } .caption p { font-size: 15.5px; max-height: 6.4em; }
+  .lecture .bcard .ic { width: 38px; height: 38px; }
+}
+
+/* ══ 나의 성과 ══ */
+.card.me { display: flex; align-items: center; gap: 14px; border: 0; text-align: left; color: var(--text); width: 100%; }
+.me-lv { flex: none; width: 52px; height: 52px; border-radius: 50%; background: var(--primary); color: var(--primary-ink); display: grid; place-items: center;
+  font-size: 21px; font-weight: 800; box-shadow: inset 0 -3px 0 rgba(0,0,0,.12); }
+.me-ht { flex: 1; min-width: 0; display: grid; gap: 6px; }
+.me-ht b { font-size: 16px; font-weight: 800; } .me-ht small { font-size: 12.5px; color: var(--text-3); }
+.me-bar { display: block; height: 10px; border-radius: 999px; background: var(--fill-2); overflow: hidden; }
+.me-bar i { display: block; height: 100%; border-radius: 999px; background: var(--green); transform-origin: left; transform: scaleX(0); transition: transform .6s cubic-bezier(.2, .8, .2, 1); }
+.me-bar.sm { height: 8px; }
+.chev { font-size: 24px; color: var(--text-3); }
+.me-hero { display: flex; gap: 14px; align-items: center; padding: 16px; border-radius: 18px; background: var(--fill); }
+.me-hero .me-lv { width: 64px; height: 64px; font-size: 26px; }
+.me-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.me-tiles div { background: var(--fill); border-radius: 16px; padding: 12px; display: grid; gap: 2px; }
+.me-tiles small { font-size: 12px; color: var(--text-3); } .me-tiles b { font-size: 19px; font-weight: 800; } .me-tiles span { font-size: 11.5px; color: var(--text-2); }
+.me-sec { display: grid; gap: 8px; }
+.me-sec h4 { margin: 4px 0 0; font-size: 15px; font-weight: 800; }
+.me-row { display: grid; grid-template-columns: 7.5em 1fr 3.4em; gap: 10px; align-items: center; font-size: 13.5px; }
+.me-row .nm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .me-row .n { text-align: right; color: var(--text-3); font-size: 12.5px; }
+.me-row.done .nm { font-weight: 800; } .me-row.done .nm::after { content: " ✓"; color: var(--green); }
+.me-badges { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.badge { display: grid; justify-items: center; text-align: center; gap: 3px; padding: 10px 6px; border-radius: 16px; background: var(--fill); }
+.badge .ic { width: 52px; height: 52px; }
+.badge b { font-size: 13px; font-weight: 800; } .badge small { font-size: 11px; color: var(--text-3); line-height: 1.35; }
+.badge.locked .ic { filter: grayscale(1); opacity: .3; } .badge.locked b { color: var(--text-3); }
+#resGain { display: grid; gap: 8px; }
+.gain { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 14px 16px; border-radius: 16px; background: var(--green-bg); animation: pop .4s ease-out both; }
+.gain b { font-size: 20px; font-weight: 800; color: var(--green); white-space: nowrap; } .gain span { font-size: 13.5px; color: var(--text-2); text-align: right; }
+.gain-badges { display: flex; gap: 8px; flex-wrap: wrap; }
+.badge.new { grid-auto-flow: column; align-items: center; gap: 8px; padding: 8px 12px; background: var(--amber-bg); animation: pop .45s .2s ease-out both; }
+.badge.new .ic { width: 36px; height: 36px; }
+#resSync.sent { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 17px; font-weight: 700; color: var(--green); }
+#resSync.sent svg { width: 26px; height: 26px; flex: none; animation: rise .3s ease-out both; }
+
+/* ══ 새 글 = 우리 쇼츠 영상(11/29) — 강의 화면 가운데를 영상이 차지, 자막 칸엔 「쇼츠로 먼저 봐요」 + 건너뛰기 ══ */
+.vbox { display: none; flex: 1; min-height: 0; position: relative; align-items: center; justify-content: center; padding: 4px 16px 10px; }
+body.mode-video .lec-main { display: none; }
+.lecture { transition: background-color .35s; }
+body.mode-video .lecture { background: radial-gradient(rgb(34, 58, 92) 1.1px, transparent 1.2px) 0 0 / 16px 16px, rgb(22, 42, 70); }   /* 11/29 「쇼츠 파랑색으로 배경 통일」 — 쇼츠 바탕(render_v3 SHORTS_PAL)과 같은 남색 */
+body.mode-video .vbox { display: flex; }
+.vbox video { height: 100%; max-width: 100%; aspect-ratio: 9 / 16; object-fit: contain; border-radius: 18px; background: rgb(13, 28, 48); box-shadow: 0 10px 28px rgba(0,0,0,.3); }
+.vplay { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); border: 0; border-radius: 999px; padding: 16px 26px; font: inherit; font-size: 18px; font-weight: 800;
+  background: var(--cream); color: var(--cream-ink); box-shadow: 0 8px 24px rgba(0,0,0,.3); }
+.vskip { display: none; align-self: flex-end; border: 0; background: none; font: inherit; font-size: 14px; font-weight: 700; color: #3E6B55; padding: 4px 2px 0; }
+body.mode-video .vskip { display: block; }
+body.mode-video .caption .tap { display: none; }
+body.mode-video .caption { min-height: 0; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="head">
+    <button class="icon-btn" id="btnEnd" aria-label="공부 끝내기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    <div class="prog"><i id="prog"></i></div>
+    <button class="icon-btn" id="btnSound" aria-label="소리"><svg id="icoSound" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></svg></button>
+  </header>
+  <div class="stagewrap">
+    <!-- 강의 화면: 강사만 — 칠판·그림 카드·자막 -->
+    <section class="lecture" id="lecture">
+      <div class="sub"><small id="roomHead">설명</small><h1 id="boardTitle">오늘 공부</h1></div>
+      <div class="lec-main">
+        <div class="face big" id="faceBoard"><span class="talk"><i></i><i></i><i></i></span><div class="who" id="tutorName">공부 선생님</div></div>
+        <div class="cards" id="cards"></div>
+      </div>
+      <div class="vbox" id="vbox"><video id="vid" playsinline webkit-playsinline preload="auto"></video>
+        <button class="vplay" id="vPlay" hidden>▶ 눌러서 보기</button></div>
+      <div class="caption" id="caption"><p id="capText">선생님이 여기에서 설명해요</p><span class="tap">화면을 누르면 넘어가요</span><button class="vskip" id="vSkip">건너뛰기 ›</button></div>
+    </section>
+    <!-- 상담 화면: 휴대폰 카톡 — 의뢰인과 나만, 선생님은 위쪽 쪽지로 -->
+    <section class="room" id="room">
+      <div class="khead"><span class="kback">‹</span><div class="kwho"><b id="kName">의뢰인 A</b><small id="kSub">상담 연습</small></div><span class="kmenu">≡</span></div>
+      <div class="coach" id="coach"><div class="face sm" id="faceCoach"></div><div class="ctx"><b>공부 선생님</b><p id="coachText"></p></div></div>
+      <div class="chat" id="chat" aria-live="polite"></div>
+      <form class="composer" id="composer" autocomplete="off">
+        <textarea id="ans" rows="1" placeholder="의뢰인 말이 끝나면 입력할 수 있어요" enterkeyhint="send" disabled></textarea>
+        <button id="btnSendAns" aria-label="보내기" disabled><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3.4 20.4l17.4-7.5c.8-.4.8-1.5 0-1.8L3.4 3.6c-.7-.3-1.4.3-1.2 1l1.9 6.4c.1.4.5.7.9.7l8 .3-8 .3c-.4 0-.8.3-.9.7l-1.9 6.4c-.2.7.5 1.3 1.2 1z"/></svg></button>
+      </form>
+      <div class="panel" id="panel"></div>
+    </section>
+    <!-- 넘어갈 때 카톡 알림 -->
+    <div class="toast" id="toast"><span class="kicon">💬</span><div><small>카카오톡 · 지금</small><b id="toastName">의뢰인 A</b><p id="toastText"></p></div></div>
+  </div>
+</div>
+
+<div class="lobby" id="lobby">
+  <div class="in">
+    <div class="bar"><button class="txt-btn" id="btnMe">나의 성과</button><button class="txt-btn" id="btnHist">기록</button><button class="txt-btn" id="btnSettings">설정</button></div>
+    <div class="hello"><small id="packInfo">꾸러미를 아직 안 열었어요</small><h2 id="lobbyTitle">행정사님,<br>오늘 공부 카톡으로 해요</h2></div>
+    <button class="card me" id="meCard" hidden>
+      <span class="me-lv" id="meLv">1</span>
+      <span class="me-ht"><b id="meTitle">새내기 행정사</b><span class="me-bar"><i id="meBar"></i></span><small id="meLine"></small></span>
+      <span class="chev">›</span>
+    </button>
+    <div class="card teacher">
+      <div class="face" id="faceLobby"></div>
+      <div><b>공부 선생님</b><p>그림 카드로 설명하고, 의뢰인이 카톡으로 물어요. 답장을 직접 써서 보내 주세요. 자판의 마이크로 말해도 돼요.</p></div>
+    </div>
+    <div class="stats" id="lobbyStats" hidden></div>
+    <p class="err" id="lobbyErr" hidden></p>
+    <form class="card pin" id="pinForm" hidden autocomplete="off">
+      <label for="pinIn">처음 한 번만 비밀번호 숫자를 눌러 주세요</label>
+      <div class="pinrow"><input id="pinIn" inputmode="numeric" pattern="[0-9]*" maxlength="10" placeholder="숫자 누르기"><button type="submit">열기</button></div>
+    </form>
+    <div class="spacer"></div>
+    <button class="call" id="btnCall">공부 시작</button>
+    <div class="resume" id="resumeRow" hidden><button class="txt-btn" id="btnRestart">처음부터 다시</button><button class="txt-btn" id="btnSendPart">여기까지 결과 보내기</button></div>
+    <button class="ghost" id="btnMini">3문항만 · 2분</button>
+    <button class="ghost" id="btnWiki">위키에서 골라 공부</button>
+  </div>
+</div>
+
+<dialog id="dlgSettings">
+  <form method="dialog" class="sheet">
+    <h3>설정</h3>
+    <button class="btn" type="button" id="btnTest" >🔊 소리 시험 (눌러 보세요)</button>
+    <p class="note">소리가 안 나면: 휴대폰 옆 무음 스위치를 끄고, 소리 크기를 올려 주세요.</p>
+    <div class="grp">
+      <label class="toggle">선생님·의뢰인 목소리 듣기 <input type="checkbox" id="setSound"></label>
+      <label class="toggle">글자 크게 <input type="checkbox" id="setBig"></label>
+    </div>
+    <div class="grp">
+      <h4>열쇠 (이 휴대폰에만 저장)</h4>
+      <label>설치 주소 붙여넣기 (열쇠가 없어졌을 때만) <input id="setInstall" type="text" autocomplete="off" placeholder="https://…#k=…"></label>
+    </div>
+    <div class="row"><button class="btn" value="save">저장</button><button class="btn sub" value="cancel" formnovalidate>닫기</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlgResult">
+  <div class="sheet">
+    <h3>오늘 공부 결과</h3>
+    <div id="resGain" hidden></div>
+    <div class="results" id="resList"></div>
+    <p class="note" id="resSync"></p>
+    <button class="btn sub" id="btnSend" hidden>✉️ 메일로 보내기 (예비)</button>
+    <textarea class="copy" id="resCopy" readonly></textarea>
+    <div class="row"><button class="btn" id="btnCopy">복사</button><button class="btn sub" id="btnResClose">닫기</button></div>
+  </div>
+</dialog>
+
+<dialog id="dlgWiki">
+  <div class="sheet">
+    <div class="row" style="align-items:center;justify-content:space-between"><h3 id="wikiTitle">위키에서 골라 공부</h3>
+      <button class="btn sub" id="wikiClose" style="height:40px">닫기</button></div>
+    <button class="btn sub" id="wikiBack" hidden style="height:40px;justify-self:start">← 카테고리</button>
+    <div class="list" id="wikiList"></div>
+    <button class="btn" id="wikiGo" hidden disabled>쪽을 골라 주세요</button>
+  </div>
+</dialog>
+
+<dialog id="dlgMe">
+  <div class="sheet">
+    <div class="row" style="align-items:center;justify-content:space-between"><h3>나의 성과</h3>
+      <button class="btn sub" id="meClose" style="height:40px">닫기</button></div>
+    <div id="meBody" style="display:grid;gap:14px;max-height:72vh;overflow-y:auto"></div>
+  </div>
+</dialog>
+
+<dialog id="dlgHist">
+  <div class="sheet">
+    <div class="row" style="align-items:center;justify-content:space-between"><h3>공부 기록</h3>
+      <button class="btn sub" id="histClose" style="height:40px">닫기</button></div>
+    <div class="tabs" id="histTabs">
+      <button data-tab="days" aria-pressed="true">공부한 날</button><button data-tab="units">단위별</button><button data-tab="local">이 휴대폰</button>
+    </div>
+    <div class="list" id="histBody"></div>
+  </div>
+</dialog>
+
+<script type="module" src="app.js?v=28"></script>
+<script>
+  // 앱 파일 자체를 못 읽으면(옛 아이폰 사파리 등) 단추가 다 죽는다 — 그때 첫 화면에 이유와 할 일을 띄운다(11/28)
+  window.addEventListener("error", function (e) { window.__svErr = (e && e.message) || "읽기 오류"; });
+  setTimeout(function () {
+    if (window.__svLoaded) return;
+    var el = document.getElementById("lobbyErr");
+    el.textContent = "⚠️ 앱을 불러오지 못했어요" + (window.__svErr ? " (" + window.__svErr + ")" : "") + " — 사파리를 최신으로 업데이트하거나, 인터넷 연결 뒤 다시 열어 주세요. 이 화면을 찍어 보내 주시면 고쳐 드려요.";
+    el.hidden = false;
+  }, 6000);
+</script>
+</body>
+</html>
